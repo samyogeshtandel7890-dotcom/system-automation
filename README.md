@@ -1,53 +1,104 @@
-# System Health Check Script
+# Linux System Health Monitoring & Automation
 
 ## Overview
-This is a **menu-based Bash script** that performs essential **system health checks** and sends a **comprehensive report via email** every four hours. It helps in monitoring disk usage, running services, memory usage, and CPU performance.
+
+A menu-based Linux system monitoring and automation project built using Bash scripting.
+
+The script performs system health checks for disk usage, memory consumption, CPU utilization, and systemd services. It generates a comprehensive health report and delivers it through email.
+
+Cron is used to automate report generation and email delivery every four hours.
 
 ## Features
-- **Check Disk Usage**: Displays available and used disk space.
-- **Monitor Running Services**: Lists currently active services.
-- **Assess Memory Usage**: Shows memory consumption.
-- **Evaluate CPU Usage**: Monitors CPU performance.
-- **Send Comprehensive Report via Email**: Gathers system data and sends a detailed report.
-- **Automated Email Report Every Four Hours** (via `cron`).
+
+- **Disk Monitoring:** Checks filesystem usage and reports HEALTHY, WARNING, or CRITICAL status.
+- **Memory Monitoring:** Calculates memory utilization and identifies potential resource issues.
+- **CPU Monitoring:** Checks CPU utilization and evaluates system performance.
+- **Service Monitoring:** Identifies running and failed systemd services.
+- **Health Reporting:** Combines all monitoring results into a comprehensive report.
+- **Email Notifications:** Sends health reports through Gmail SMTP using msmtp.
+- **Cron Automation:** Automatically executes health checks and sends reports every four hours.
+- **Interactive Menu:** Allows users to execute individual health checks manually.
+
+## Technologies Used
+
+- Linux (Ubuntu)
+- Bash Shell Scripting
+- systemd
+- Cron
+- msmtp
+- mailutils
+- Git and GitHub
+
+## Project Structure
+
+```text
+system-monitoring/
+├── menu.sh
+├── README.md
+└── .gitignore
+```
 
 ## Prerequisites
-Ensure your system meets the following requirements:
-- **Linux (Ubuntu, CentOS, or any Unix-based system)**
-- **Bash Shell**
-- **mailx (for email functionality)**
-- **sudo access**
 
-To install `mailx`, run:
-```sh
-sudo apt install mailutils  # Ubuntu/Debian
-sudo yum install mailx      # CentOS/RHEL
+Before running the project, ensure you have:
+
+- A Linux system with Bash.
+- systemd and Cron.
+- `df`, `free`, `top`, and `awk` utilities.
+- Gmail account for email notifications.
+
+Install the required packages on Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install cron msmtp-mta mailutils -y
+```
+
+Enable Cron:
+
+```bash
+sudo systemctl enable --now cron
 ```
 
 ## Installation
-1. Clone this repository:
-```sh
-git clone https://github.com/DevOpsInstituteMumbai-wq/Menu-Based-Health-Check-System.git
-cd Menu-Based-Health-Check-System
+
+Clone the repository:
+
+```bash
+git clone https://github.com/samyogeshtandel7890-dotcom/system-automation.git
 ```
 
-2. Make the script executable:
-```sh
+Navigate to the project directory:
+
+```bash
+cd system-automation
+```
+
+Make the script executable:
+
+```bash
 chmod +x menu.sh
 ```
 
-3. Set up your email for receiving reports (modify `EMAIL` in the script):
-```sh
+Update the email variable inside `menu.sh` with your recipient email address:
+
+```bash
 EMAIL="your-email@example.com"
 ```
 
 ## Usage
-Run the script using:
-```sh
-./system_health.sh
+
+### 1. Interactive Monitoring
+
+Run:
+
+```bash
+./menu.sh
 ```
-A menu will appear:
-```
+
+The interactive menu provides the following options:
+
+```text
 =============================
  System Health Check Menu
 =============================
@@ -57,35 +108,151 @@ A menu will appear:
 4. Evaluate CPU Usage
 5. Send Comprehensive Report
 6. Exit
-Enter your choice:
 ```
-Select an option and follow the on-screen instructions.
 
-## Automating the Report
-To send the system health report every **four hours**, add a `cron` job:
-```sh
+### 2. Generate and Email a Health Report
+
+Run:
+
+```bash
+./menu.sh --email
+```
+
+This executes the monitoring functions, generates the report, and sends it through email without opening the interactive menu.
+
+The generated report is saved at:
+
+```text
+/tmp/sys_health_report.txt
+```
+
+## Email Configuration
+
+This project uses msmtp as the SMTP client and mailutils to send email reports.
+
+For Gmail:
+
+1. Enable Google's 2-Step Verification.
+2. Generate a Gmail App Password.
+3. Configure msmtp in your user's `~/.msmtprc` file.
+
+Example configuration:
+
+```ini
+defaults
+auth on
+tls on
+tls_starttls on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+logfile ~/.msmtp.log
+
+account gmail
+host smtp.gmail.com
+port 587
+from your-email@gmail.com
+user your-email@gmail.com
+password YOUR_GMAIL_APP_PASSWORD
+
+account default : gmail
+```
+
+Secure the configuration file:
+
+```bash
+chmod 600 ~/.msmtprc
+```
+
+Test email delivery:
+
+```bash
+echo "Test email" | mail -s "Monitoring Test" your-email@gmail.com
+```
+
+**Security:** Never commit your Gmail App Password or SMTP credentials to GitHub.
+
+## Cron Automation
+
+Cron automates the execution of the health monitoring script every four hours.
+
+Open the user's crontab:
+
+```bash
 crontab -e
 ```
-Add the following line at the end:
-```
-0 */4 * * * /path/to/system_health.sh --email
-```
-Save and exit.
 
-## Logging
-- Logs are stored in `/var/log/sys_health.log`
-- You can check logs using:
-```sh
-tail -f /var/log/sys_health.log
+Add the following entry:
+
+```cron
+0 */4 * * * /absolute/path/to/menu.sh --email >> /absolute/path/to/cron.log 2>&1
 ```
 
-## Contributing
-Feel free to fork this repository, enhance the script, and submit pull requests!
+Replace the paths with the actual project location.
 
-## License
-This project is licensed under the MIT License.
+### Verify Cron
+
+Check scheduled jobs:
+
+```bash
+crontab -l
+```
+
+Check Cron service:
+
+```bash
+systemctl status cron
+```
+
+Monitor execution logs:
+
+```bash
+tail -f /absolute/path/to/cron.log
+```
+
+The schedule runs at minute zero of every fourth hour, according to the system's timezone.
+
+## Sample Health Report
+
+```text
+================================
+       SYSTEM HEALTH REPORT
+================================
+Date: System Date
+Hostname: Linux Host
+
+===== DISK HEALTH CHECK =====
+Disk Usage: 40%
+Status: HEALTHY
+
+===== MEMORY HEALTH CHECK =====
+Memory Usage: 29%
+Status: HEALTHY
+
+===== CPU HEALTH CHECK =====
+CPU Usage: 7%
+Status: HEALTHY
+
+===== SERVICE HEALTH CHECK =====
+Running Services: 22
+Failed Services: 1
+Failed Service Names:
+openipmi.service
+Status: WARNING
+
+OVERALL STATUS: WARNING
+```
+
+*Values shown above are illustrative; actual results depend on the monitored system.*
+
+## Future Improvements
+
+- Add configurable monitoring thresholds.
+- Improve CPU and memory monitoring accuracy.
+- Add log rotation and historical health reports.
+- Integrate Prometheus and Grafana for visualization.
+- Add alerting for critical system conditions.
 
 ## Author
-DevOps Institute Mumbai
+
+Sameep Tandel
 
 
