@@ -4,23 +4,70 @@ LOG_FILE="/var/log/sys_health.log"
 EMAIL="your-email@example.com"
 
 check_disk_usage() {
-    echo "Checking disk usage..."
-    df -h
+    echo "===== DISK HEALTH CHECK ====="
+
+    DISK_INFO=$(df -hP / | awk 'NR==2')
+    DISK_USAGE=$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')
+
+    echo "$DISK_INFO"
+
+    if [ "$DISK_USAGE" -ge 85 ]; then
+        echo "Status: CRITICAL"
+    elif [ "$DISK_USAGE" -ge 70 ]; then
+        echo "Status: WARNING"
+    else
+        echo "Status: HEALTHY"
+    fi
 }
 
 monitor_services() {
-    echo "Monitoring running services..."
-    systemctl list-units --type=service --state=running
-}
+    echo "===== SERVICE HEALTH CHECK ====="
 
+    RUNNING_SERVICES=$(systemctl list-units --type=service --state=running --no-legend | wc -l)
+    FAILED_SERVICES=$(systemctl --failed --type=service --no-legend | wc -l)
+
+    echo "Running Services: $RUNNING_SERVICES"
+    echo "Failed Services: $FAILED_SERVICES"
+
+    if [ "$FAILED_SERVICES" -gt 0 ]; then
+        echo "Failed Service Names:"
+        systemctl --failed --type=service --no-legend | awk '{print $2}'
+        echo "Status: WARNING"
+    else
+        echo "Status: HEALTHY"
+    fi
+}
 check_memory_usage() {
-    echo "Checking memory usage..."
-    free -m
-}
+    echo "===== MEMORY HEALTH CHECK ====="
 
+    MEMORY_INFO=$(free -m | awk '/^Mem:/')
+    MEMORY_USAGE=$(free -m | awk '/^Mem:/ {printf "%.0f", ($3/$2)*100}')
+
+    echo "$MEMORY_INFO"
+    echo "Memory Usage: ${MEMORY_USAGE}%"
+
+    if [ "$MEMORY_USAGE" -ge 85 ]; then
+        echo "Status: CRITICAL"
+    elif [ "$MEMORY_USAGE" -ge 70 ]; then
+        echo "Status: WARNING"
+    else
+        echo "Status: HEALTHY"
+    fi
+}
 check_cpu_usage() {
-    echo "Checking CPU usage..."
-    top -bn1 | grep "Cpu"
+    echo "===== CPU HEALTH CHECK ====="
+
+    CPU_USAGE=$(top -bn1 | grep "%Cpu" | awk '{printf "%.0f", 100 - $8}')
+
+    echo "CPU Usage: ${CPU_USAGE}%"
+
+    if [ "$CPU_USAGE" -ge 85 ]; then
+        echo "Status: CRITICAL"
+    elif [ "$CPU_USAGE" -ge 70 ]; then
+        echo "Status: WARNING"
+    else
+        echo "Status: HEALTHY"
+    fi
 }
 
 send_report() {
