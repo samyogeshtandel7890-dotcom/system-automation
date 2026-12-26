@@ -1,7 +1,7 @@
 #!/bin/bash
 
 LOG_FILE="/var/log/sys_health.log"
-EMAIL="your-email@example.com"
+EMAIL="525sameeptandel@gmail.com"
 
 check_disk_usage() {
     echo "===== DISK HEALTH CHECK ====="
@@ -72,25 +72,55 @@ check_cpu_usage() {
 
 send_report() {
     REPORT="/tmp/sys_health_report.txt"
+
     echo "Generating system health report..."
-    
+
     {
-        echo "=== System Health Report ==="
+        echo "================================"
+        echo "       SYSTEM HEALTH REPORT"
+        echo "================================"
         echo "Date: $(date)"
-        echo -e "\nDisk Usage:"
-        df -h
-        echo -e "\nRunning Services:"
-        systemctl list-units --type=service --state=running
-        echo -e "\nMemory Usage:"
-        free -m
-        echo -e "\nCPU Usage:"
-        top -bn1 | grep "Cpu"
+        echo "Hostname: $(hostname)"
+
+        echo ""
+        check_disk_usage
+
+        echo ""
+        check_memory_usage
+
+        echo ""
+        check_cpu_usage
+
+        echo ""
+        monitor_services
+
     } > "$REPORT"
 
-    mail -s "System Health Report" "$EMAIL" < "$REPORT"
-    echo "Report sent successfully!"
-}
+    if grep -q "Status: CRITICAL" "$REPORT"; then
+        OVERALL_STATUS="CRITICAL"
+    elif grep -q "Status: WARNING" "$REPORT"; then
+        OVERALL_STATUS="WARNING"
+    else
+        OVERALL_STATUS="HEALTHY"
+    fi
 
+    echo "OVERALL STATUS: $OVERALL_STATUS" >> "$REPORT"
+
+    echo "Sending report to $EMAIL..."
+
+    if mail -s "System Health Report - $OVERALL_STATUS" "$EMAIL" < "$REPORT"; then
+        echo "Email sent successfully!"
+    else
+        echo "ERROR: Email delivery failed."
+        return 1
+    fi
+
+    echo "Report location: $REPORT"
+}
+if [ "$1" = "--email" ]; then
+    send_report
+    exit $?
+fi
 while true; do
     echo "============================="
     echo " System Health Check Menu"
